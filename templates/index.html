@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Verification - Secure Password Reset</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Your existing beautiful CSS - unchanged */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%); color: #333; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+        .container { width: 100%; max-width: 500px; background: white; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); overflow: hidden; }
+        .header { background: #2c3e50; color: white; padding: 25px; text-align: center; }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header p { opacity: 0.8; font-size: 14px; }
+        .content { padding: 25px; }
+        .step-indicator { display: flex; justify-content: space-between; margin-bottom: 30px; position: relative; }
+        .step-indicator::before { content: ''; position: absolute; top: 15px; left: 0; right: 0; height: 2px; background-color: #e0e0e0; z-index: 1; }
+        .step { display: flex; flex-direction: column; align-items: center; z-index: 2; }
+        .step-circle { width: 30px; height: 30px; border-radius: 50%; background-color: #e0e0e0; color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 5px; font-weight: bold; transition: all 0.3s ease; }
+        .step.active .step-circle { background-color: #3498db; }
+        .step.completed .step-circle { background-color: #2ecc71; }
+        .step-label { font-size: 12px; color: #95a5a6; text-align: center; }
+        .step.active .step-label { color: #3498db; font-weight: bold; }
+        .form-container { display: none; }
+        .form-container.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 500; color: #2c3e50; }
+        input { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; transition: border-color 0.3s; }
+        input:focus { border-color: #3498db; outline: none; box-shadow: 0 0 0 2px rgba(52,152,219,0.2); }
+        button { width: 100%; padding: 12px; background-color: #3498db; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; transition: background-color 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        button:hover { background-color: #2980b9; }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        .qr-container { text-align: center; margin: 20px 0; }
+        .qr-image { max-width: 100%; border: 1px solid #ddd; border-radius: 8px; padding: 10px; background-color: white; }
+        .message { padding: 12px; border-radius: 8px; margin-bottom: 20px; text-align: center; display: none; }
+        .message.success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; display: block; }
+        .message.error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; display: block; }
+        .instructions { background-color: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; }
+        .instructions h3 { margin-bottom: 10px; color: #2c3e50; display: flex; align-items: center; gap: 8px; }
+        .instructions ol { padding-left: 20px; }
+        .instructions li { margin-bottom: 8px; }
+        .password-requirements { font-size: 12px; color: #7f8c8d; margin-top: 5px; }
+        .footer { text-align: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid #eee; font-size: 14px; color: #7f8c8d; }
+        .footer a { color: #3498db; text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Employee Verification</h1>
+            <p>Secure password reset with Microsoft Authenticator</p>
+        </div>
+        
+        <div class="content">
+            <div class="step-indicator">
+                <div class="step active" id="step1"><div class="step-circle">1</div><div class="step-label">Enter Email</div></div>
+                <div class="step" id="step2"><div class="step-circle">2</div><div class="step-label">Verify OTP</div></div>
+                <div class="step" id="step3"><div class="step-circle">3</div><div class="step-label">Reset Password</div></div>
+            </div>
+            
+            <!-- Step 1 -->
+            <div class="form-container active" id="step1-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" placeholder="your.name@capgemini.com" required>
+                </div>
+                <button id="generate-qr">Generate QR Code</button>
+            </div>
+            
+            <!-- Step 2 -->
+            <div class="form-container" id="step2-form">
+                <div class="instructions">
+                    <h3>How to get OTP:</h3>
+                    <ol>
+                        <li>Open <strong>Microsoft Authenticator</strong> app</li>
+                        <li>Tap "+" → "Other (Google, etc.)"</li>
+                        <li>Scan the QR code below</li>
+                        <li>Enter the 6-digit code shown</li>
+                    </ol>
+                </div>
+                <div class="qr-container" id="qr-container"></div>
+                <div class="form-group">
+                    <label for="otp">6-Digit OTP</label>
+                    <input type="text" id="otp" maxlength="6" placeholder="Enter code from Authenticator">
+                </div>
+                <button id="verify-otp">Verify OTP</button>
+            </div>
+            
+            <!-- Step 3 -->
+            <div class="form-container" id="step3-form">
+                <div class="form-group">
+                    <label for="new-password">New Password</label>
+                    <input type="password" id="new-password" required>
+                    <div class="password-requirements">Min 8 chars, include uppercase, lowercase & number</div>
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">Confirm Password</label>
+                    <input type="password" id="confirm-password" required>
+                </div>
+                <button id="reset-password">Reset Password</button>
+            </div>
+            
+            <div id="message-container"></div>
+            
+            <div class="footer">
+                <p>Need help? Contact IT Support</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        let userEmail = '';
+
+        const elements = {
+            step1: document.getElementById('step1-form'),
+            step2: document.getElementById('step2-form'),
+            step3: document.getElementById('step3-form'),
+            qrContainer: document.getElementById('qr-container'),
+            message: document.getElementById('message-container')
+        };
+
+        function showMessage(msg, type = 'error') {
+            elements.message.innerHTML = `<div class="message ${type}">${msg}</div>`;
+        }
+
+        function goToStep(step) {
+            currentStep = step;
+            document.querySelectorAll('.form-container').forEach(f => f.classList.remove('active'));
+            document.querySelectorAll('.step').forEach(s => {
+                s.classList.remove('active', 'completed');
+                if (s.id === 'step1') s.classList.toggle('completed', step > 1);
+                if (s.id === 'step2') s.classList.toggle('active', step === 2) || s.classList.toggle('completed', step > 2);
+                if (s.id === 'step3') s.classList.toggle('active', step === 3);
+            });
+            elements[`step${step}`].classList.add('active');
+        }
+
+        // Step 1: Generate QR
+        document.getElementById('generate-qr').addEventListener('click', () => {
+            userEmail = document.getElementById('email').value.trim();
+            if (!userEmail || !userEmail.includes('@')) return showMessage('Enter valid email');
+
+            const formData = new FormData();
+            formData.append('email', userEmail);
+
+            fetch('/generate_qr', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    elements.qrContainer.innerHTML = `<img src="data:image/png;base64,${data.qr_image}" class="qr-image" alt="QR Code">`;
+                    showMessage('QR Code generated! Scan with Microsoft Authenticator', 'success');
+                    goToStep(2);
+                } else {
+                    showMessage(data.msg || 'User not found');
+                }
+            })
+            .catch(() => showMessage('Network error'));
+        });
+
+        // Step 2: Verify OTP
+        document.getElementById('verify-otp').addEventListener('click', () => {
+            const otp = document.getElementById('otp').value.trim();
+            if (otp.length !== 6 || !/^\d+$/.test(otp)) return showMessage('Enter valid 6-digit OTP');
+
+            const formData = new FormData();
+            formData.append('email', userEmail);
+            formData.append('otp', otp);
+
+            fetch('/verify_otp', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showMessage('OTP Verified!', 'success');
+                    goToStep(3);
+                } else {
+                    showMessage(data.msg || 'Invalid OTP');
+                }
+            });
+        });
+
+        // Step 3: Reset Password
+        document.getElementById('reset-password').addEventListener('click', () => {
+            const pass = document.getElementById('new-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+
+            if (pass.length < 8) return showMessage('Password too short');
+            if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(pass)) return showMessage('Password must have uppercase, lowercase & number');
+            if (pass !== confirm) return showMessage('Passwords do not match');
+
+            const formData = new FormData();
+            formData.append('email', userEmail);
+            formData.append('password', pass);  // Will be hashed in backend (see fix below)
+
+            fetch('/reset_password', {
+                method: 'POST',
+                body: formData
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    showMessage('Password reset successfully! You can now log in.', 'success');
+                    setTimeout(() => location.reload(), 3000);
+                } else {
+                    showMessage('Failed to reset password');
+                }
+            });
+        });
+
+        // Enter key support
+        document.addEventListener('keypress', e => {
+            if (e.key === 'Enter') {
+                if (currentStep === 1) document.getElementById('generate-qr').click();
+                if (currentStep === 2) document.getElementById('verify-otp').click();
+                if (currentStep === 3) document.getElementById('reset-password').click();
+            }
+        });
+    </script>
+</body>
+</html>

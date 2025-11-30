@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algonox - Secure Password Reset</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .container { max-width: 480px; width: 100%; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+        .header { background: linear-gradient(135deg, #2c3e50, #3498db); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 28px; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 15px; }
+        .content { padding: 35px; }
+        .step-indicator { display: flex; justify-content: space-between; margin-bottom: 30px; position: relative; }
+        .step-indicator::before { content: ''; position: absolute; top: 18px; left: 10%; right: 10%; height: 4px; background: #e0e0e0; border-radius: 2px; }
+        .step { text-align: center; flex: 1; z-index: 2; }
+        .step-circle { width: 40px; height: 40px; border-radius: 50%; background: #bdc3c7; color: white; margin: 0 auto 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; transition: 0.4s; }
+        .step.active .step-circle { background: #3498db; transform: scale(1.2); box-shadow: 0 0 20px rgba(52,152,219,0.6); }
+        .step.completed .step-circle { background: #27ae60; }
+        .step-label { font-size: 13px; color: #7f8c8d; font-weight: 600; }
+
+        .form-container { display: none; animation: fade 0.6s; }
+        .form-container.active { display: block; }
+        @keyframes fade { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+
+        input { width: 100%; padding: 14px 16px; margin: 10px 0; border: 2px solid #ddd; border-radius: 12px; font-size: 16px; transition: 0.3s; }
+        input:focus { border-color: #3498db; outline: none; box-shadow: 0 0 0 4px rgba(52,152,219,0.2); }
+
+        button { width: 100%; padding: 16px; background: #3498db; color: white; border: none; border-radius: 12px; font-size: 18px; font-weight: bold; cursor: pointer; margin-top: 20px; transition: 0.3s; }
+        button:hover { background: #2980b9; transform: translateY(-2px); }
+
+        .qr-container { text-align: center; padding: 25px; background: #f8f9fa; border-radius: 16px; margin: 20px 0; }
+        .qr-image { max-width: 100%; border: 10px solid white; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+
+        .message { padding: 16px; border-radius: 12px; margin: 20px 0; text-align: center; font-weight: bold; display: none; }
+        .message.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; display: block; }
+        .message.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; display: block; }
+
+        .footer { text-align: center; padding: 20px; color: #95a5a6; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Algonox Security</h1>
+            <p>Secure Password Reset • November 16, 2025</p>
+        </div>
+        <div class="content">
+            <div class="step-indicator">
+                <div class="step active" id="s1"><div class="step-circle">1</div><div class="step-label">Email</div></div>
+                <div class="step" id="s2"><div class="step-circle">2</div><div class="step-label">Verify</div></div>
+                <div class="step" id="s3"><div class="step-circle">3</div><div class="step-label">Reset</div></div>
+            </div>
+
+            <div class="form-container active" id="f1">
+                <input type="email" id="email" placeholder="Enter your work email">
+                <button id="gen">Generate QR Code</button>
+            </div>
+
+            <div class="form-container" id="f2">
+                <div class="qr-container" id="qr-box"></div>
+                <input type="text" id="otp" maxlength="6" placeholder="Enter 6-digit code">
+                <button id="verify">Verify OTP</button>
+            </div>
+
+            <div class="form-container" id="f3">
+                <input type="password" id="np" placeholder="New Password">
+                <input type="password" id="cp" placeholder="Confirm Password">
+                <button id="reset">Reset Password</button>
+            </div>
+
+            <div id="msg"></div>
+            <div class="footer">© 2025 Algonox Technologies • India</div>
+        </div>
+    </div>
+
+    <script>
+        let email = "";
+        const msg = document.getElementById("msg");
+
+        function show(m, t = "error") {
+            msg.innerHTML = `<div class="message ${t}">${m}</div>`;
+        }
+
+        function step(n) {
+            document.querySelectorAll(".form-container").forEach(f => f.classList.remove("active"));
+            document.querySelectorAll(".step").forEach((s, i) => {
+                s.classList.remove("active", "completed");
+                if (i < n-1) s.classList.add("completed");
+                if (i === n-1) s.classList.add("active");
+            });
+            document.getElementById(`f${n}`).classList.add("active");
+        }
+
+        document.getElementById("gen").onclick = async () => {
+            email = document.getElementById("email").value.trim().toLowerCase();
+            if (!email.includes("@")) return show("Invalid email");
+
+            const res = await fetch("/forgot_password", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({email})
+            });
+            const d = await res.json();
+            if (d.flag) {
+                document.getElementById("qr-box").innerHTML = `<img src="data:image/png;base64,${d.qr_image}" class="qr-image">`;
+                show(d.message, "success");
+                step(2);
+            } else show(d.message);
+        };
+
+        document.getElementById("verify").onclick = async () => {
+            const otp = document.getElementById("otp").value;
+            if (!/^\d{6}$/.test(otp)) return show("Enter 6 digits");
+
+            const res = await fetch("/verify_otp_fp", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({email, otp})
+            });
+            const d = await res.json();
+            if (d.flag) { show("OTP Verified!", "success"); step(3); }
+            else show(d.message);
+        };
+
+        document.getElementById("reset").onclick = async () => {
+            const p1 = document.getElementById("np").value;
+            const p2 = document.getElementById("cp").value;
+            if (p1 !== p2) return show("Passwords don't match");
+            if (p1.length < 8) return show("Password too short");
+
+            const res = await fetch("/reset_password_fp", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({email, new_password: p1})
+            });
+            const d = await res.json();
+            if (d.flag) {
+                show("Password reset successfully! Redirecting...", "success");
+                setTimeout(() => location.reload(), 3000);
+            } else show(d.message);
+        };
+    </script>
+</body>
+</html>
